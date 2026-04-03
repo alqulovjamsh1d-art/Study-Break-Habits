@@ -99,6 +99,10 @@ def save_json(filename: str, data: dict):
     with open(filename, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
 
+# ---------------- SESSION STATE ----------------
+if "survey_started" not in st.session_state:
+    st.session_state.survey_started = False
+
 # ---------------- STREAMLIT APP ----------------
 st.set_page_config(page_title="Study Break Habits Survey")
 st.title("📝 Study Break Habits and Mental Refreshment Practices Survey")
@@ -113,9 +117,8 @@ sid = st.text_input("Student ID (digits only)")
 
 # --- Start Survey ---
 if st.button("Start Survey"):
-
-    # Validate inputs
     errors = []
+
     if not validate_name(name):
         errors.append("Invalid given name.")
     if not validate_name(surname):
@@ -126,31 +129,38 @@ if st.button("Start Survey"):
         errors.append("Student ID must be digits only.")
 
     if errors:
+        st.session_state.survey_started = False
         for e in errors:
             st.error(e)
     else:
+        st.session_state.survey_started = True
         st.success("All inputs are valid. Proceed to answer the questions below.")
 
-        total_score = 0
-        answers = []
+# --- Survey Questions ---
+if st.session_state.survey_started:
+    answers = []
 
-        for idx, q in enumerate(questions):
-            opt_labels = [opt[0] for opt in q["opts"]]
-            choice = st.selectbox(f"Q{idx+1}. {q['q']}", opt_labels, key=f"q{idx}")
-            score = next(score for label, score in q["opts"] if label == choice)
-            total_score += score
-            answers.append({
-                "question": q["q"],
-                "selected_option": choice,
-                "score": score
-            })
+    for idx, q in enumerate(questions):
+        opt_labels = [opt[0] for opt in q["opts"]]
+        choice = st.selectbox(
+            f"Q{idx+1}. {q['q']}",
+            opt_labels,
+            key=f"q{idx}"
+        )
+        score = next(score for label, score in q["opts"] if label == choice)
+        answers.append({
+            "question": q["q"],
+            "selected_option": choice,
+            "score": score
+        })
 
+    if st.button("Submit Survey"):
+        total_score = sum(answer["score"] for answer in answers)
         status = interpret_score(total_score)
 
         st.markdown(f"## ✅ Your Result: {status}")
         st.markdown(f"**Total Score:** {total_score}")
 
-        # Save results to JSON
         record = {
             "name": name,
             "surname": surname,
